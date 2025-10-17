@@ -21,6 +21,14 @@ class NewRequestActivity : AppCompatActivity() {
     private lateinit var authManager: AuthManager
     private var selectedMaterial: String = ""
 
+    // Variables para almacenar los datos de ubicación
+    private var selectedLatitude: Double? = null
+    private var selectedLongitude: Double? = null
+    private var selectedAddress: String? = null
+    private var selectedDistrict: String? = null
+    private var selectedProvince: String? = null
+    private var selectedRegion: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityNewRequestBinding.inflate(layoutInflater)
@@ -84,21 +92,23 @@ class NewRequestActivity : AppCompatActivity() {
 
         binding.btnSubmitRequest.setOnClickListener {
             val description = binding.etDescription.text.toString().trim()
-            val address = binding.etAddress.text.toString().trim()
+            val addressUser = binding.etAddressUser.text.toString().trim()
+            val reference = binding.etReference.text.toString().trim()
 
-            // Convertir latitud y longitud a Double (pueden ser null)
-            val latitude = binding.etLatitude.text.toString().toDoubleOrNull()
-            val longitude = binding.etLongitude.text.toString().toDoubleOrNull()
-
-            if (validateInputs(selectedMaterial, description)) {
+            if (validateInputs(selectedMaterial, description, addressUser)) {
                 val userId = authManager.getUserId()
                 if (userId != -1L) {
                     viewModel.createRequest(
                         material = selectedMaterial,
                         description = description,
-                        latitude = latitude,
-                        longitude = longitude,
-                        address = address,
+                        latitude = selectedLatitude,
+                        longitude = selectedLongitude,
+                        address = selectedAddress,
+                        district = selectedDistrict,
+                        province = selectedProvince,
+                        region = selectedRegion,
+                        addressUser = addressUser,
+                        reference = reference,
                         userId = userId
                     )
                 } else {
@@ -142,7 +152,7 @@ class NewRequestActivity : AppCompatActivity() {
         }
     }
 
-    private fun validateInputs(material: String, description: String): Boolean {
+    private fun validateInputs(material: String, description: String, addressUser: String): Boolean {
         if (material.isEmpty() || material == "Seleccionar material") {
             Toast.makeText(this, "Seleccione un material a reciclar", Toast.LENGTH_SHORT).show()
             return false
@@ -150,6 +160,18 @@ class NewRequestActivity : AppCompatActivity() {
 
         if (description.isEmpty()) {
             Toast.makeText(this, "Ingrese una descripción", Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        if (addressUser.isEmpty()) {
+            Toast.makeText(this, "Ingrese su dirección específica", Toast.LENGTH_SHORT).show()
+            binding.etAddressUser.requestFocus()
+            return false
+        }
+
+        // Validar que se haya obtenido la ubicación
+        if (selectedLatitude == null || selectedLongitude == null) {
+            Toast.makeText(this, "Por favor, obtenga su ubicación primero", Toast.LENGTH_SHORT).show()
             return false
         }
 
@@ -166,26 +188,58 @@ class NewRequestActivity : AppCompatActivity() {
                 onSuccess = { location ->
                     val latitude = location.latitude
                     val longitude = location.longitude
-                    val address = locationHelper.getAddressFromLocation(latitude, longitude)
+
+                    // Usar el NUEVO método para obtener información detallada
+                    val addressInfo = locationHelper.getDetailedAddressFromLocation(latitude, longitude)
 
                     runOnUiThread {
+                        // Actualizar campos automáticos
                         binding.etLatitude.setText(latitude.toString())
                         binding.etLongitude.setText(longitude.toString())
-                        binding.etAddress.setText(address)
+                        binding.etAddress.setText(addressInfo["address"] ?: "")
+
+                        // Guardar datos para enviar al backend (IMPORTANTE: estos van a la BD)
+                        selectedLatitude = latitude
+                        selectedLongitude = longitude
+                        selectedAddress = addressInfo["address"] ?: ""
+                        selectedDistrict = addressInfo["district"] ?: ""
+                        selectedProvince = addressInfo["province"] ?: ""
+                        selectedRegion = addressInfo["region"] ?: ""
+
+                        // Mostrar información detallada en UI
+                        binding.tvLocationInfo.text = buildString {
+                            append("📍 Dirección completa: ${addressInfo["address"]}\n\n")
+                            append("🗺️ Información geográfica:\n")
+                            if (selectedDistrict?.isNotEmpty() == true) append("• Distrito: $selectedDistrict\n")
+                            if (selectedProvince?.isNotEmpty() == true) append("• Provincia: $selectedProvince\n")
+                            if (selectedRegion?.isNotEmpty() == true) append("• Región: $selectedRegion\n")
+                            append("• Latitud: $latitude\n")
+                            append("• Longitud: $longitude")
+                        }
+
                         binding.btnGetLocation.isEnabled = true
-                        Toast.makeText(this, "Ubicación obtenida", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "✅ Ubicación obtenida correctamente", Toast.LENGTH_SHORT).show()
+
+                        // Mostrar en logs para debug
+                        println("📍 Ubicación obtenida:")
+                        println("   Dirección: $selectedAddress")
+                        println("   Distrito: $selectedDistrict")
+                        println("   Provincia: $selectedProvince")
+                        println("   Región: $selectedRegion")
+                        println("   Latitud: $latitude")
+                        println("   Longitud: $longitude")
                     }
                 },
                 onFailure = { exception ->
                     runOnUiThread {
                         binding.btnGetLocation.isEnabled = true
-                        Toast.makeText(this, "Error: ${exception.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "❌ Error: ${exception.message}", Toast.LENGTH_LONG).show()
                     }
                 }
             )
         } catch (e: SecurityException) {
             binding.btnGetLocation.isEnabled = true
-            Toast.makeText(this, "Permisos de ubicación no concedidos", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "❌ Permisos de ubicación no concedidos", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -196,10 +250,35 @@ class NewRequestActivity : AppCompatActivity() {
                 val latitude = it.getDoubleExtra("latitude", 0.0)
                 val longitude = it.getDoubleExtra("longitude", 0.0)
                 val address = it.getStringExtra("address") ?: ""
+                val district = it.getStringExtra("district") ?: ""
+                val province = it.getStringExtra("province") ?: ""
+                val region = it.getStringExtra("region") ?: ""
 
+                // Actualizar campos automáticos
                 binding.etLatitude.setText(latitude.toString())
                 binding.etLongitude.setText(longitude.toString())
                 binding.etAddress.setText(address)
+
+                // Guardar datos para enviar al backend
+                selectedLatitude = latitude
+                selectedLongitude = longitude
+                selectedAddress = address
+                selectedDistrict = district
+                selectedProvince = province
+                selectedRegion = region
+
+                // Mostrar información en UI
+                binding.tvLocationInfo.text = buildString {
+                    append("📍 Dirección completa: $address\n\n")
+                    append("🗺️ Información geográfica:\n")
+                    if (district.isNotEmpty()) append("• Distrito: $district\n")
+                    if (province.isNotEmpty()) append("• Provincia: $province\n")
+                    if (region.isNotEmpty()) append("• Región: $region\n")
+                    append("• Latitud: $latitude\n")
+                    append("• Longitud: $longitude")
+                }
+
+                Toast.makeText(this, "✅ Ubicación del mapa seleccionada", Toast.LENGTH_SHORT).show()
             }
         }
     }

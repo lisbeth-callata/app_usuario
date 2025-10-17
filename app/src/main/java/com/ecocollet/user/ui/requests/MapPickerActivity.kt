@@ -12,6 +12,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.ecocollet.user.R
 import com.ecocollet.user.databinding.ActivityMapPickerBinding
+import com.ecocollet.user.utils.LocationHelper
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -32,6 +33,13 @@ class MapPickerActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnM
     private var marker: Marker? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private val LOCATION_PERMISSION_REQUEST_CODE = 1001
+
+    // Variables para almacenar la información geográfica
+    private var selectedDistrict: String = ""
+    private var selectedProvince: String = ""
+    private var selectedRegion: String = ""
+    private var selectedAddress: String = ""
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -178,7 +186,7 @@ class MapPickerActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnM
                 .title("Arrastra para ajustar")
         )
         marker?.showInfoWindow()
-        updateAddress(location)
+        updateAddressAndLocationInfo(location)
     }
 
     override fun onMarkerDragStart(marker: Marker) {}
@@ -186,34 +194,35 @@ class MapPickerActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnM
     override fun onMarkerDrag(marker: Marker) {}
 
     override fun onMarkerDragEnd(marker: Marker) {
-        updateAddress(marker.position)
+        updateAddressAndLocationInfo(marker.position)
     }
 
-    private fun updateAddress(location: LatLng) {
+    private fun updateAddressAndLocationInfo(location: LatLng) {
         try {
-            val geocoder = Geocoder(this, Locale.getDefault())
-            val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
-            addresses?.firstOrNull()?.let { address ->
-                val addressText = buildString {
-                    if (!address.thoroughfare.isNullOrEmpty()) {
-                        append("${address.thoroughfare} ")
-                    }
-                    if (!address.subThoroughfare.isNullOrEmpty()) {
-                        append("${address.subThoroughfare}, ")
-                    }
-                    if (!address.locality.isNullOrEmpty()) {
-                        append(address.locality)
-                    }
-                }
-                binding.tvAddress.text = addressText.ifEmpty {
-                    "Ubicación: ${location.latitude}, ${location.longitude}"
-                }
-            } ?: run {
-                binding.tvAddress.text = "Ubicación: ${location.latitude}, ${location.longitude}"
+            val locationHelper = LocationHelper(this)
+            val addressInfo = locationHelper.getDetailedAddressFromLocation(
+                location.latitude,
+                location.longitude
+            )
+
+            selectedDistrict = addressInfo["district"] ?: ""
+            selectedProvince = addressInfo["province"] ?: ""
+            selectedRegion = addressInfo["region"] ?: ""
+            selectedAddress = addressInfo["address"] ?: ""
+
+            binding.tvAddress.text = buildString {
+                append("📍 ${selectedAddress}\n\n")
+                append("🗺️ Información geográfica:\n")
+                if (selectedDistrict.isNotEmpty()) append("• Distrito: $selectedDistrict\n")
+                if (selectedProvince.isNotEmpty()) append("• Provincia: $selectedProvince\n")
+                if (selectedRegion.isNotEmpty()) append("• Región: $selectedRegion\n")
+                append("• Latitud: ${location.latitude}\n")
+                append("• Longitud: ${location.longitude}")
             }
         } catch (e: Exception) {
-            binding.tvAddress.text = "Ubicación: ${location.latitude}, ${location.longitude}"
             Log.e("MapPickerActivity", "Error getting address: ${e.message}")
+            selectedAddress = "Ubicación: ${location.latitude}, ${location.longitude}"
+            binding.tvAddress.text = selectedAddress
         }
     }
 
@@ -223,7 +232,10 @@ class MapPickerActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnM
                 val resultIntent = Intent()
                 resultIntent.putExtra("latitude", location.latitude)
                 resultIntent.putExtra("longitude", location.longitude)
-                resultIntent.putExtra("address", binding.tvAddress.text.toString())
+                resultIntent.putExtra("address", selectedAddress)
+                resultIntent.putExtra("district", selectedDistrict)
+                resultIntent.putExtra("province", selectedProvince)
+                resultIntent.putExtra("region", selectedRegion)
                 setResult(RESULT_OK, resultIntent)
                 finish()
             } ?: run {

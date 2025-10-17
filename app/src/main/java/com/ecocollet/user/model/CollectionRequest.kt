@@ -23,5 +23,10 @@ data class CreateRequestRequest(
     val description: String,
     val latitude: Double?,
     val longitude: Double?,
-    val address: String?
+    val address: String?,
+    val district: String?,
+    val province: String?,
+    val region: String?,
+    val addressUser: String?,
+    val reference: String?
 )

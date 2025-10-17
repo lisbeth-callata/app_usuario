@@ -30,6 +30,11 @@ class NewRequestViewModel(application: Application) : AndroidViewModel(applicati
         latitude: Double?,
         longitude: Double?,
         address: String?,
+        district: String?,      // NUEVO PARÁMETRO
+        province: String?,      // NUEVO PARÁMETRO
+        region: String?,        // NUEVO PARÁMETRO
+        addressUser: String?,   // NUEVO PARÁMETRO
+        reference: String?,     // NUEVO PARÁMETRO
         userId: Long
     ) {
         _isLoading.value = true
@@ -39,7 +44,12 @@ class NewRequestViewModel(application: Application) : AndroidViewModel(applicati
             description = description,
             latitude = latitude,
             longitude = longitude,
-            address = address
+            address = address,
+            district = district,      // NUEVO
+            province = province,      // NUEVO
+            region = region,          // NUEVO
+            addressUser = addressUser, // NUEVO
+            reference = reference      // NUEVO
         )
 
         val apiService = apiClient.getRequestService()
