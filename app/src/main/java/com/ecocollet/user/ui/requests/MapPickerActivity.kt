@@ -211,11 +211,11 @@ class MapPickerActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnM
             selectedAddress = addressInfo["address"] ?: ""
 
             binding.tvAddress.text = buildString {
-                append("📍 ${selectedAddress}\n\n")
+                append("📍 Dirección automática: \"${addressInfo["address"]}\"\n\n")
                 append("🗺️ Información geográfica:\n")
-                if (selectedDistrict.isNotEmpty()) append("• Distrito: $selectedDistrict\n")
-                if (selectedProvince.isNotEmpty()) append("• Provincia: $selectedProvince\n")
-                if (selectedRegion.isNotEmpty()) append("• Región: $selectedRegion\n")
+                append("• Distrito: ${selectedDistrict.ifEmpty { "No identificado" }}\n")
+                append("• Provincia: ${selectedProvince.ifEmpty { "No identificada" }}\n")
+                append("• Región: ${selectedRegion.ifEmpty { "No identificada" }}\n")
                 append("• Latitud: ${location.latitude}\n")
                 append("• Longitud: ${location.longitude}")
             }

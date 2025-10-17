@@ -35,24 +35,25 @@ class LocationHelper(private val context: Context) {
         }
     }
 
-    // MÉTODO NUEVO Y MEJORADO: Obtiene información detallada incluyendo distrito, provincia y región
+    // MÉTODO MEJORADO: Obtiene información detallada con mejor extracción de distrito
     fun getDetailedAddressFromLocation(latitude: Double, longitude: Double): Map<String, String> {
         return try {
-            val geocoder = Geocoder(context, Locale("es", "PE")) // Especificamos español y Perú
-            val addresses = geocoder.getFromLocation(latitude, longitude, 1)
+            val geocoder = Geocoder(context, Locale("es", "PE"))
+            val addresses = geocoder.getFromLocation(latitude, longitude, 3) // Pedir más resultados para mejor precisión
 
             if (addresses?.isNotEmpty() == true) {
+                // Usar el primer resultado como principal
                 val address = addresses[0]
 
-                // Extraer información específica para Perú
-                val district = extractDistrict(address)
+                // MEJORA: Buscar en todos los resultados para encontrar el mejor distrito
+                val bestDistrict = findBestDistrict(addresses)
                 val province = extractProvince(address)
                 val region = extractRegion(address)
                 val fullAddress = buildFullAddress(address)
 
                 mapOf(
                     "address" to fullAddress,
-                    "district" to district,
+                    "district" to bestDistrict,
                     "province" to province,
                     "region" to region,
                     "latitude" to latitude.toString(),
@@ -80,26 +81,79 @@ class LocationHelper(private val context: Context) {
         }
     }
 
-    // Métodos auxiliares para extraer información específica de direcciones peruanas
-    private fun extractDistrict(address: android.location.Address): String {
-        // En Perú, el distrito suele estar en subLocality o locality
-        return address.subLocality ?: address.locality ?: ""
+    // NUEVO MÉTODO MEJORADO: Busca el mejor distrito entre múltiples resultados
+    private fun findBestDistrict(addresses: List<android.location.Address>): String {
+        // Lista de distritos conocidos de Lima para validación
+        val limaDistricts = listOf(
+            "Ancón", "Ate", "Barranco", "Breña", "Carabayllo", "Chaclacayo", "Chorrillos",
+            "Cieneguilla", "Comas", "El Agustino", "Independencia", "Jesús María",
+            "La Molina", "La Victoria", "Lima", "Lince", "Los Olivos", "Lurigancho",
+            "Lurín", "Magdalena del Mar", "Miraflores", "Pachacámac", "Pucusana",
+            "Pueblo Libre", "Puente Piedra", "Punta Hermosa", "Punta Negra",
+            "Rímac", "San Bartolo", "San Borja", "San Isidro", "San Juan de Lurigancho",
+            "San Juan de Miraflores", "San Luis", "San Martín de Porres", "San Miguel",
+            "Santa Anita", "Santa María del Mar", "Santa Rosa", "Santiago de Surco",
+            "Surquillo", "Villa El Salvador", "Villa María del Triunfo"
+        )
+
+        for (address in addresses) {
+            // Primero buscar en subLocality (donde suele estar el distrito)
+            address.subLocality?.let { subLocality ->
+                if (limaDistricts.any { district ->
+                        subLocality.contains(district, ignoreCase = true)
+                    }) {
+                    return subLocality
+                }
+            }
+
+            // Buscar en locality
+            address.locality?.let { locality ->
+                if (limaDistricts.any { district ->
+                        locality.contains(district, ignoreCase = true)
+                    }) {
+                    return locality
+                }
+            }
+
+            // Buscar en adminArea (a veces contiene "Provincia de Lima - Distrito de X")
+            address.adminArea?.let { adminArea ->
+                val districtMatch = limaDistricts.firstOrNull { district ->
+                    adminArea.contains(district, ignoreCase = true)
+                }
+                if (districtMatch != null) {
+                    return districtMatch
+                }
+            }
+
+            // Si no encontramos un distrito conocido, usar subLocality o locality
+            if (!address.subLocality.isNullOrEmpty()) {
+                return address.subLocality
+            }
+            if (!address.locality.isNullOrEmpty()) {
+                return address.locality
+            }
+        }
+
+        return "Distrito no identificado"
     }
 
     private fun extractProvince(address: android.location.Address): String {
-        // En Perú, la provincia suele estar en adminArea
-        return address.adminArea ?: ""
+        return when {
+            address.adminArea?.contains("Provincia de") == true -> {
+                address.adminArea.replace("Provincia de", "").trim()
+            }
+            address.adminArea?.contains("Lima") == true -> "Lima"
+            !address.adminArea.isNullOrEmpty() -> address.adminArea
+            else -> "Provincia no identificada"
+        }
     }
 
     private fun extractRegion(address: android.location.Address): String {
-        // En Perú, la región/departamento puede estar en adminArea o lo inferimos
-        val adminArea = address.adminArea ?: ""
-
-        // Si el adminArea contiene "Provincia de" o similar, extraemos la región
-        return if (adminArea.contains("Provincia de")) {
-            adminArea.replace("Provincia de", "").trim()
-        } else {
-            adminArea
+        return when {
+            address.adminArea?.contains("Lima") == true -> "Lima"
+            address.countryName == "Perú" -> "Lima" // Por defecto para Perú
+            !address.countryName.isNullOrEmpty() -> address.countryName
+            else -> "Región no identificada"
         }
     }
 
@@ -117,20 +171,6 @@ class LocationHelper(private val context: Context) {
             if (!address.featureName.isNullOrEmpty() && address.featureName != address.thoroughfare) {
                 if (isNotEmpty()) append(", ")
                 append(address.featureName)
-            }
-
-            // Distrito
-            val district = extractDistrict(address)
-            if (district.isNotEmpty()) {
-                if (isNotEmpty()) append(", ")
-                append(district)
-            }
-
-            // Provincia
-            val province = extractProvince(address)
-            if (province.isNotEmpty() && province != district) {
-                if (isNotEmpty()) append(", ")
-                append(province)
             }
 
             // Si no se pudo construir una dirección, usar coordenadas

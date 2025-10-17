@@ -206,13 +206,25 @@ class NewRequestActivity : AppCompatActivity() {
                         selectedProvince = addressInfo["province"] ?: ""
                         selectedRegion = addressInfo["region"] ?: ""
 
-                        // Mostrar información detallada en UI
+                        // Obtener la dirección específica del usuario
+                        val userAddress = binding.etAddressUser.text.toString().trim()
+
+                        // MEJORA: Mostrar información en el formato solicitado
                         binding.tvLocationInfo.text = buildString {
-                            append("📍 Dirección completa: ${addressInfo["address"]}\n\n")
+                            // 📍 Dirección completa: combinación de dirección específica + automática
+                            append("📍 Dirección completa: ")
+                            if (userAddress.isNotEmpty()) {
+                                append("\"$userAddress\" + \"${addressInfo["address"]}\"")
+                            } else {
+                                append("\"${addressInfo["address"]}\"")
+                            }
+                            append("\n\n")
+
+                            // 🗺️ Información geográfica
                             append("🗺️ Información geográfica:\n")
-                            if (selectedDistrict?.isNotEmpty() == true) append("• Distrito: $selectedDistrict\n")
-                            if (selectedProvince?.isNotEmpty() == true) append("• Provincia: $selectedProvince\n")
-                            if (selectedRegion?.isNotEmpty() == true) append("• Región: $selectedRegion\n")
+                            append("• Distrito: ${addressInfo["district"] ?: "No identificado"}\n")
+                            append("• Provincia: ${addressInfo["province"] ?: "No identificada"}\n")
+                            append("• Región: ${addressInfo["region"] ?: "No identificada"}\n")
                             append("• Latitud: $latitude\n")
                             append("• Longitud: $longitude")
                         }
@@ -222,10 +234,11 @@ class NewRequestActivity : AppCompatActivity() {
 
                         // Mostrar en logs para debug
                         println("📍 Ubicación obtenida:")
-                        println("   Dirección: $selectedAddress")
-                        println("   Distrito: $selectedDistrict")
-                        println("   Provincia: $selectedProvince")
-                        println("   Región: $selectedRegion")
+                        println("   Dirección específica: $userAddress")
+                        println("   Dirección automática: ${addressInfo["address"]}")
+                        println("   Distrito: ${addressInfo["district"]}")
+                        println("   Provincia: ${addressInfo["province"]}")
+                        println("   Región: ${addressInfo["region"]}")
                         println("   Latitud: $latitude")
                         println("   Longitud: $longitude")
                     }
@@ -267,18 +280,40 @@ class NewRequestActivity : AppCompatActivity() {
                 selectedProvince = province
                 selectedRegion = region
 
-                // Mostrar información en UI
+                // Obtener la dirección específica del usuario
+                val userAddress = binding.etAddressUser.text.toString().trim()
+
+                // MEJORA: Mostrar información en el formato solicitado
                 binding.tvLocationInfo.text = buildString {
-                    append("📍 Dirección completa: $address\n\n")
+                    // 📍 Dirección completa: combinación de dirección específica + automática
+                    append("📍 Dirección completa: ")
+                    if (userAddress.isNotEmpty()) {
+                        append("\"$userAddress\" + \"$address\"")
+                    } else {
+                        append("\"$address\"")
+                    }
+                    append("\n\n")
+
+                    // 🗺️ Información geográfica
                     append("🗺️ Información geográfica:\n")
-                    if (district.isNotEmpty()) append("• Distrito: $district\n")
-                    if (province.isNotEmpty()) append("• Provincia: $province\n")
-                    if (region.isNotEmpty()) append("• Región: $region\n")
+                    append("• Distrito: ${district.ifEmpty { "No identificado" }}\n")
+                    append("• Provincia: ${province.ifEmpty { "No identificada" }}\n")
+                    append("• Región: ${region.ifEmpty { "No identificada" }}\n")
                     append("• Latitud: $latitude\n")
                     append("• Longitud: $longitude")
                 }
 
                 Toast.makeText(this, "✅ Ubicación del mapa seleccionada", Toast.LENGTH_SHORT).show()
+
+                // Mostrar en logs para debug
+                println("📍 Ubicación del mapa seleccionada:")
+                println("   Dirección específica: $userAddress")
+                println("   Dirección automática: $address")
+                println("   Distrito: $district")
+                println("   Provincia: $province")
+                println("   Región: $region")
+                println("   Latitud: $latitude")
+                println("   Longitud: $longitude")
             }
         }
     }
